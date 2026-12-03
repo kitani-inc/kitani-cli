@@ -37,6 +37,10 @@ Resume in the **same profile directory**. A disconnect during approval does not 
 
 The fingerprint is the account login secret. Save it in a secret manager before destroying a runner, especially for an account with no email. `kitani keys export fingerprint` deliberately emits the raw credential. Direct it into private storage. Avoid recording secrets in conversation, CI logs or shell tracing. `kitani login --stdin` accepts an existing fingerprint through a pipe. Set `KITANI_CONFIG_DIR` to isolate projects. Local logout removes saved credentials. Server credentials remain active until revoked.
 
+## Choose a model and check its price
+
+Run `kitani pricing --online --json` to see models with reported online miners. For one model, run `kitani pricing MODEL_ID --json`: the matching row includes input, output and cache prices in USD per million tokens, per-image pricing where applicable, context length and miner count. `totalMiners` counts distinct online miners across the network. A null count means coverage data was unavailable; zero means no online miners reported that model. Run `kitani models MODEL_ID --json` for capabilities and the model’s API contract. These reads are public.
+
 ## Call inference
 
 ```sh

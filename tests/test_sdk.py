@@ -109,3 +109,69 @@ def test_invalid_id_rejected_before_network():
         pytest.raises(ValueError),
     ):
         client.payment("../admin")
+
+
+def test_pricing_uses_public_snapshot_without_credentials():
+    def handle(request):
+        assert str(request.url) == "https://kitani.ai/api/pricing"
+        assert (
+            "authorization" not in request.headers and "cookie" not in request.headers
+        )
+        return httpx.Response(
+            200,
+            json={
+                "catalogAvailable": True,
+                "totalMiners": 2,
+                "rows": [
+                    {"id": "org/model", "miners": 2, "input": 0.003},
+                    {"id": "org/other", "miners": 0},
+                ],
+            },
+        )
+
+    with (
+        httpx.Client(
+            transport=httpx.MockTransport(handle),
+            headers={"Authorization": "Bearer test"},
+            cookies={"session": "test"},
+        ) as http,
+        Kitani(client=http) as api,
+    ):
+        snapshot = api.pricing(online_only=True)
+        assert snapshot["totalMiners"] == 2
+        assert snapshot["rows"] == [{"id": "org/model", "miners": 2, "input": 0.003}]
+        assert api.pricing("org/other")["rows"][0]["miners"] == 0
+        with pytest.raises(KitaniError) as info:
+            api.pricing("org/missing")
+        assert info.value.status == 404
+
+
+def test_unknown_miner_counts_remain_unknown():
+    with (
+        mock(
+            lambda _: httpx.Response(
+                200,
+                json={
+                    "catalogAvailable": True,
+                    "totalMiners": None,
+                    "rows": [{"id": "org/m", "miners": None}],
+                },
+            )
+        ) as http,
+        Kitani(client=http) as api,
+    ):
+        assert api.pricing()["rows"][0]["miners"] is None
+        with pytest.raises(KitaniError) as info:
+            api.pricing(online_only=True)
+        assert info.value.status == 503
+
+
+def test_get_model():
+    def handle(request):
+        assert request.url.path == "/v1/models/org/m.v1"
+        return httpx.Response(200, json={"id": "org/m.v1"})
+
+    with mock(handle) as http, Kitani(client=http) as api:
+        assert api.model("org/m.v1")["id"] == "org/m.v1"
+        with pytest.raises(ValueError):
+            api.model("../admin")

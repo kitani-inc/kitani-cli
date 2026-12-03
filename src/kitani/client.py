@@ -162,6 +162,55 @@ class Kitani(AbstractContextManager["Kitani"]):
     def models(self) -> JSON:
         return self._request("GET", "models")
 
+    def model(self, model_id: str) -> JSON:
+        """Retrieve one model’s published capabilities, limits, and serving details."""
+        if not re.fullmatch(
+            r"[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*", model_id
+        ):
+            raise ValueError("Use the complete publisher/model ID from kitani models.")
+        return self._request("GET", f"models/{model_id}")
+
+    def pricing(
+        self, model_id: str | None = None, *, online_only: bool = False
+    ) -> JSON:
+        """Get the website’s pricing snapshot. A null miner count means unavailable."""
+        # Use the public website's snapshot without copying API credentials or cookies
+        # to a second origin, including defaults supplied on an injected HTTP client.
+        request = httpx.Request(
+            "GET",
+            "https://kitani.ai/api/pricing",
+            headers={"Accept": "application/json"},
+        )
+        try:
+            response = self._http.send(request, auth=None, follow_redirects=False)
+            self._check(response)
+            snapshot = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise KitaniError("Could not read the Kitani pricing snapshot.") from exc
+        if (
+            not isinstance(snapshot, dict)
+            or snapshot.get("catalogAvailable") is not True
+        ):
+            raise KitaniError(
+                "The model pricing catalog is temporarily unavailable.", status=503
+            )
+        rows = snapshot.get("rows")
+        if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and isinstance(row.get("id"), str) for row in rows
+        ):
+            raise KitaniError("Kitani returned an invalid pricing catalog.")
+        if model_id is not None:
+            rows = [row for row in rows if row["id"] == model_id]
+            if not rows:
+                raise KitaniError(f"Unknown catalog model: {model_id}", status=404)
+        if online_only:
+            if snapshot.get("totalMiners") is None:
+                raise KitaniError(
+                    "Online miner counts are temporarily unavailable.", status=503
+                )
+            rows = [row for row in rows if (row.get("miners") or 0) > 0]
+        return {**snapshot, "rows": rows}
+
     def chat(
         self, model: str, messages: Sequence[Mapping[str, Any]], **options: Any
     ) -> JSON:

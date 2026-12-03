@@ -57,7 +57,19 @@ def parser() -> argparse.ArgumentParser:
     cmd(actions, "logout", "Clear the saved local credentials.")
     cmd(actions, "whoami", "Show the active account and available USD balance.")
     cmd(actions, "balance", "Read the prepaid account balance.")
-    cmd(actions, "models", "List current model IDs.")
+    models = cmd(
+        actions, "models", "List model IDs or inspect one model’s capabilities."
+    )
+    models.add_argument("model_id", nargs="?", help="full publisher/model ID")
+    pricing = cmd(
+        actions,
+        "pricing",
+        "See model prices, context windows, and online miner counts.",
+    )
+    pricing.add_argument("model_id", nargs="?", help="optionally show a single model")
+    pricing.add_argument(
+        "--online", action="store_true", help="only models reporting online miners"
+    )
     keys = group(cmd(actions, "keys", "Manage this CLI’s credentials."))
     new = cmd(keys, "create", "Create and save an inference key.")
     new.add_argument("--name", required=True)
@@ -112,9 +124,39 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
+def print_pricing(snapshot: dict):
+    fields = ("id", "input", "output", "cache", "perImage", "context", "miners")
+    headers = ("Model", "Input", "Output", "Cached", "Per image", "Context", "Miners")
+    rows = [
+        [str(row[key]) if row.get(key) is not None else "—" for key in fields]
+        for row in snapshot["rows"]
+    ]
+    table = [headers, *rows]
+    widths = [max(map(len, column)) for column in zip(*table)]
+    miners = snapshot.get("totalMiners")
+    print("USD per million tokens · image rates per image")
+    print(
+        f"Online miners across the network: {miners if miners is not None else 'unavailable'}"
+    )
+    for name, *values in table:
+        print(
+            "  ".join(
+                [
+                    name.ljust(widths[0]),
+                    *(value.rjust(width) for value, width in zip(values, widths[1:])),
+                ]
+            )
+        )
+    if not rows:
+        print("No matching models.")
+
+
 def output(obj, machine: bool):
     """Keep JSON stable for scripts and put useful fields first in a terminal."""
     if not machine and isinstance(obj, dict):
+        if "catalogAvailable" in obj and "rows" in obj:
+            print_pricing(obj)
+            return
         if "payment_url" in obj:
             dollars = Decimal(obj["amount_cents"]).scaleb(-2)
             print(
@@ -234,7 +276,9 @@ def execute(args, client, profile):
     if args.action in ("whoami", "balance"):
         return client.account()
     if args.action == "models":
-        return client.models()
+        return client.model(args.model_id) if args.model_id else client.models()
+    if args.action == "pricing":
+        return client.pricing(args.model_id, online_only=args.online)
     if args.action == "keys":
         return manage_keys(args, client, profile)
     if args.action == "chat":

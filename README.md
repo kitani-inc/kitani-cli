@@ -22,6 +22,17 @@ Once published on GitHub, install with `pipx install 'git+https://github.com/kit
 3. Run `kitani fund link --via paypal --usd 10 --json`. Share the returned `payment_url` with the payer. Check the credit with `kitani fund status PAYMENT_ID --wait`.
 4. Run `kitani models --json`, then `kitani chat --model MODEL_ID "Hello from Kitani"` with an available model ID. Add `--stream` for incremental text or `--stream --json` for newline-delimited JSON.
 
+## Model catalog and pricing
+
+```sh
+kitani models                             # list model IDs
+kitani models qwen/qwen3.8-27b-uncensored --json
+kitani pricing --online                   # rates and reported online miners
+kitani pricing qwen/qwen3.8-27b-uncensored --json
+```
+
+Pricing comes from the same public snapshot as the website. Input, output and cached prices are USD per million tokens. Image rates are USD per image. The network total counts unique online miners; a miner may serve several models. Missing coverage is shown as unavailable. In Python, use `api.model(model_id)` for detailed capabilities and `api.pricing(model_id, online_only=False)` for pricing and miner counts. Omit the ID for the full pricing table.
+
 ## Python
 
 Supply `KITANI_API_KEY` for inference and `KITANI_FINGERPRINT` for account or billing operations. The SDK reads environment variables or constructor arguments. The CLI profile is private to the CLI.
