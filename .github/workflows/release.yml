@@ -1,0 +1,49 @@
+name: Publish Python distribution
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine '.[test,wallet]'
+      - run: python -m pytest -q
+      - run: python -m build && python -m twine check dist/*
+      - name: Check that the release tag matches the wheel version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, zipfile
+          from email.parser import BytesParser
+          wheel, = pathlib.Path("dist").glob("*.whl")
+          with zipfile.ZipFile(wheel) as archive:
+              info, = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+              package = BytesParser().parsebytes(archive.read(info))
+          if os.environ["RELEASE_TAG"] != "v" + package["Version"]:
+              raise SystemExit("Tag must be v followed by the package version")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

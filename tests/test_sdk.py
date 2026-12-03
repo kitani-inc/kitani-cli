@@ -175,3 +175,108 @@ def test_get_model():
         assert api.model("org/m.v1")["id"] == "org/m.v1"
         with pytest.raises(ValueError):
             api.model("../admin")
+
+
+def test_filter_and_sort_pricing_preserves_unknowns():
+    rows = [
+        {
+            "id": "a/no-price",
+            "context": 128000,
+            "miners": 2,
+            "tools": True,
+            "capabilities": ["tools"],
+        },
+        {
+            "id": "b/online",
+            "context": 256000,
+            "miners": 2,
+            "tools": True,
+            "capabilities": ["tools"],
+            "input": 0,
+        },
+        {
+            "id": "c/short",
+            "context": 8000,
+            "miners": 4,
+            "tools": True,
+            "capabilities": ["tools"],
+            "input": 0.12,
+        },
+        {
+            "id": "d/offline",
+            "context": 128000,
+            "miners": 0,
+            "tools": True,
+            "capabilities": ["tools"],
+            "input": 0.01,
+        },
+        {
+            "id": "e/chat",
+            "context": 128000,
+            "miners": 2,
+            "capabilities": ["chat"],
+            "input": 0.01,
+        },
+    ]
+    with (
+        mock(
+            lambda _: httpx.Response(
+                200, json={"catalogAvailable": True, "totalMiners": 5, "rows": rows}
+            )
+        ) as http,
+        Kitani(client=http) as api,
+    ):
+        selected = api.pricing(
+            online_only=True, min_context=128000, capability="tools", sort="input-price"
+        )
+        assert [row["id"] for row in selected["rows"]] == ["b/online", "a/no-price"]
+
+
+def test_reports_use_the_account_credential_and_encode_filters():
+    calls = []
+
+    def handle(req):
+        calls.append(req)
+        return httpx.Response(200, json={})
+
+    with (
+        mock(handle) as http,
+        Kitani(client=http, fingerprint="fp", api_key="sk") as api,
+    ):
+        api.keys()
+        api.create_key("worker", budget_usd="5.05")
+        api.usage(since="7d", group_by="key")
+        api.requests(model="org/a.b", cursor="opaque+/=", since="24h")
+        api.payment_history(limit=1)
+        api.performance()
+        with pytest.raises(ValueError):
+            api.create_key("worker", budget_usd="5.005")
+    assert all(r.headers["authorization"] == "Bearer fp" for r in calls[:-1])
+    assert "authorization" not in calls[-1].headers
+    assert json.loads(calls[1].content)["usage_limit_usd"] == 5.05
+    assert dict(calls[2].url.params) == {"since": "7d", "group_by": "key"}
+    assert dict(calls[3].url.params) == {
+        "limit": "10",
+        "model": "org/a.b",
+        "cursor": "opaque+/=",
+        "since": "24h",
+    }
+    assert dict(calls[4].url.params) == {"limit": "1"}
+
+
+def test_key_budget_changes_distinguish_zero_and_unlimited():
+    values = []
+
+    def handle(request):
+        assert request.method == "PATCH"
+        assert request.url.path == "/v1/cli/keys/apikey_cli_test/usage-limit"
+        assert request.headers["authorization"] == "Bearer fp"
+        values.append(json.loads(request.content)["usage_limit_usd"])
+        return httpx.Response(200, json={})
+
+    with mock(handle) as http, Kitani(client=http, fingerprint="fp") as api:
+        for cap in ("20.59", "0", None):
+            api.set_key_budget("apikey_cli_test", cap)
+        with pytest.raises(ValueError):
+            api.set_key_budget("apikey_cli_test", "-1")
+    assert values == [20.59, 0, None]

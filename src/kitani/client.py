@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from decimal import Decimal, InvalidOperation
+from importlib.metadata import version
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -42,6 +43,22 @@ def usd_cents(amount: str | Decimal) -> int:
         raise ValueError("Enter a decimal USD amount.") from exc
 
 
+def key_budget(value: str | Decimal) -> float:
+    try:
+        budget = Decimal(value)
+        if (
+            not budget.is_finite()
+            or not 0 <= budget <= 100000
+            or budget != budget.quantize(Decimal("0.01"))
+        ):
+            raise ValueError(
+                "Use a USD budget between 0 and 100000, with at most two decimal places."
+            )
+    except InvalidOperation as exc:
+        raise ValueError("Enter a decimal USD budget.") from exc
+    return float(budget)
+
+
 def segment(value: str) -> str:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value):
         raise ValueError("Invalid resource ID.")
@@ -66,7 +83,7 @@ class Kitani(AbstractContextManager["Kitani"]):
             else httpx.Client(
                 base_url="https://api.kitani.ai/v1/",
                 timeout=httpx.Timeout(90, connect=10),
-                headers={"User-Agent": "kitani-python/0.1.0"},
+                headers={"User-Agent": f"kitani-python/{version('kitani-cli')}"},
                 follow_redirects=False,
             )
         )
@@ -112,10 +129,15 @@ class Kitani(AbstractContextManager["Kitani"]):
         *,
         credential: str | None = None,
         body: JSON | None = None,
+        params: Mapping[str, str | int | None] | None = None,
     ) -> JSON:
         try:
             r = self._http.request(
-                verb, path, headers=self._headers(credential), json=body
+                verb,
+                path,
+                headers=self._headers(credential),
+                json=body,
+                params={k: v for k, v in (params or {}).items() if v is not None},
             )
             self._check(r)
             if r.status_code == 204:
@@ -131,9 +153,11 @@ class Kitani(AbstractContextManager["Kitani"]):
         except ValueError as exc:
             raise KitaniError("Kitani returned an invalid JSON response.") from exc
 
-    def start_signup(self) -> JSON:
+    def start_signup(self, name: str | None = None) -> JSON:
         """Return a public verification URL and a private device polling credential."""
-        return self._request("POST", "cli/device/start", body={})
+        return self._request(
+            "POST", "cli/device/start", body={"name": name} if name else {}
+        )
 
     def poll_signup(self, device_code: str) -> JSON:
         """Poll once at the advertised interval. Approved responses contain a secret."""
@@ -147,16 +171,112 @@ class Kitani(AbstractContextManager["Kitani"]):
     def revoke_fingerprint(self) -> JSON:
         return self._request("DELETE", "cli/credential", credential="fingerprint")
 
-    def create_key(self, name: str) -> JSON:
+    def create_key(self, name: str, *, budget_usd: str | Decimal | None = None) -> JSON:
         """Create an inference key. The response contains the secret once."""
+        body: JSON = {"name": name}
+        if budget_usd is not None:
+            body["usage_limit_usd"] = key_budget(budget_usd)
+        return self._request("POST", "cli/keys", credential="fingerprint", body=body)
+
+    def set_key_budget(self, key_id: str, budget_usd: str | Decimal | None) -> JSON:
+        """Update the lifetime ceiling of a CLI-issued key. None removes its ceiling."""
         return self._request(
-            "POST", "cli/keys", credential="fingerprint", body={"name": name}
+            "PATCH",
+            f"cli/keys/{segment(key_id)}/usage-limit",
+            credential="fingerprint",
+            body={
+                "usage_limit_usd": None
+                if budget_usd is None
+                else key_budget(budget_usd)
+            },
+        )
+
+    def rotate_key(self, key_id: str, current_fingerprint: str) -> JSON:
+        """Replace a CLI-issued key's secret, preserving its ledger and budget."""
+        return self._request(
+            "POST",
+            f"cli/keys/{segment(key_id)}/rotate",
+            credential="fingerprint",
+            body={"fingerprint": current_fingerprint},
         )
 
     def revoke_key(self, key_id: str) -> JSON:
         """Revoke a CLI-created inference key belonging to the current account."""
         return self._request(
             "DELETE", f"cli/keys/{segment(key_id)}", credential="fingerprint"
+        )
+
+    def keys(self) -> JSON:
+        """Return account key metadata, including spend and limits, without secrets."""
+        return self._request("GET", "cli/keys", credential="fingerprint")
+
+    def usage(
+        self, *, since: str = "30d", group_by: Literal["model", "key"] = "model"
+    ) -> JSON:
+        return self._request(
+            "GET",
+            "cli/usage",
+            credential="fingerprint",
+            params={"since": since, "group_by": group_by},
+        )
+
+    def requests(
+        self,
+        *,
+        limit: int = 10,
+        since: str | None = None,
+        model: str | None = None,
+        key_id: str | None = None,
+        cursor: str | None = None,
+    ) -> JSON:
+        return self._request(
+            "GET",
+            "cli/requests",
+            credential="fingerprint",
+            params={
+                "limit": limit,
+                "since": since,
+                "model": model,
+                "key_id": key_id,
+                "cursor": cursor,
+            },
+        )
+
+    def payment_history(self, *, limit: int = 20, cursor: str | None = None) -> JSON:
+        """Page through dashboard and CLI payments, newest first."""
+        return self._request(
+            "GET",
+            "cli/payments",
+            credential="fingerprint",
+            params={"limit": limit, "cursor": cursor},
+        )
+
+    def terminals(self) -> JSON:
+        return self._request("GET", "cli/terminals", credential="fingerprint")
+
+    def revoke_terminal(self, terminal_id: str) -> JSON:
+        return self._request(
+            "DELETE", f"cli/terminals/{segment(terminal_id)}", credential="fingerprint"
+        )
+
+    def recovery_email(self) -> JSON:
+        return self._request("GET", "cli/recovery/email", credential="fingerprint")
+
+    def add_recovery_email(self, email: str) -> JSON:
+        """Send a verification code. Persist challenge_token privately until verified."""
+        return self._request(
+            "POST",
+            "cli/recovery/email/start",
+            credential="fingerprint",
+            body={"email": email},
+        )
+
+    def verify_recovery_email(self, challenge_token: str, code: str) -> JSON:
+        return self._request(
+            "POST",
+            "cli/recovery/email/verify",
+            credential="fingerprint",
+            body={"challenge_token": challenge_token, "code": code},
         )
 
     def models(self) -> JSON:
@@ -170,8 +290,18 @@ class Kitani(AbstractContextManager["Kitani"]):
             raise ValueError("Use the complete publisher/model ID from kitani models.")
         return self._request("GET", f"models/{model_id}")
 
+    def performance(self) -> JSON:
+        """Last-day model latency and throughput for qualified network samples."""
+        return self._request("GET", "network/performance")
+
     def pricing(
-        self, model_id: str | None = None, *, online_only: bool = False
+        self,
+        model_id: str | None = None,
+        *,
+        online_only: bool = False,
+        capability: str | None = None,
+        min_context: int | None = None,
+        sort: Literal["input-price"] | None = None,
     ) -> JSON:
         """Get the website’s pricing snapshot. A null miner count means unavailable."""
         # Use the public website's snapshot without copying API credentials or cookies
@@ -209,6 +339,55 @@ class Kitani(AbstractContextManager["Kitani"]):
                     "Online miner counts are temporarily unavailable.", status=503
                 )
             rows = [row for row in rows if (row.get("miners") or 0) > 0]
+        if min_context is not None:
+            if min_context < 1:
+                raise ValueError("Minimum context must be a positive token count.")
+            rows = [row for row in rows if (row.get("context") or 0) >= min_context]
+        if capability:
+            # Older website snapshots omit capabilities. Join the public catalog by ID
+            # once, rather than treating a missing field as proof of absent support.
+            old_models = {}
+            if any("capabilities" not in r for r in rows):
+                old_models = {m["id"]: m for m in self.models()["data"]}
+            wanted = capability.strip().casefold()
+
+            def supports(row):
+                meta = (
+                    old_models.get(row["id"], {}) if "capabilities" not in row else row
+                )
+                caps = {value.casefold() for value in (meta.get("capabilities") or [])}
+                if wanted == "tools":
+                    return (
+                        row.get("tools") is True
+                        or bool(
+                            caps
+                            & {
+                                "tools",
+                                "tool use",
+                                "tool calling",
+                                "tool_use",
+                                "tool_calls",
+                                "tool_calling",
+                                "function calling",
+                                "function_calling",
+                            }
+                        )
+                        or "tools" in (meta.get("supported_parameters") or [])
+                    )
+                return wanted in caps
+
+            rows = [row for row in rows if supports(row)]
+        if sort is not None:
+            if sort != "input-price":
+                raise ValueError("Unknown pricing sort.")
+            rows = sorted(
+                rows,
+                key=lambda row: (
+                    row.get("input") is None,
+                    row.get("input") or 0,
+                    row["id"],
+                ),
+            )
         return {**snapshot, "rows": rows}
 
     def chat(

@@ -95,3 +95,25 @@ python -m pytest
 ```
 
 The canonical agent instructions are in `skills/kitani/SKILL.md`. The website serves a copy at `/agents/skill.md`. Update the mirror when changing the workflow.
+
+## Run and monitor an agent
+
+| Task | Terminal |
+| --- | --- |
+| Find online models with tool calling | `kitani pricing --online --capability tools --min-context 128000 --sort input-price` |
+| Create a budgeted key and inspect spend | `kitani keys create --name worker --budget-usd 5.00`, then `kitani keys list` |
+| Rotate a CLI-issued secret, keeping its budget and usage history | `kitani keys rotate KEY_ID --current-fingerprint SHORT_FINGERPRINT` (from `keys list`) |
+| Change an existing CLI key’s lifetime ceiling | `kitani keys budget KEY_ID --usd 10.00` (or explicitly pass `--unlimited`) |
+| Read seven days of spend | `kitani usage --since 7d --by model --json` or `--by key` |
+| Investigate individual requests | `kitani requests --last 10 --key KEY_ID --since 24h --json` |
+| Track deposits across the dashboard and CLI | `kitani fund history --json` and `kitani fund status --last --wait` |
+| Check which executable and credentials are active | `python -m kitani.cli doctor --json` in the SDK environment |
+| Name and manage authorized devices | `kitani signup --name build-runner`, `kitani terminals list`, `kitani terminals revoke ID` |
+
+Pass a complete chat payload with `kitani chat --request-file request.json --json`. Use `--request-file -` to read JSON from stdin. Include the model ID, messages and any model-supported options such as tools, tool choice or response format. A streaming request produces newline-delimited chunk objects, including tool-call deltas. The Python equivalents are `api.chat(model, messages, **options)` and `api.stream_chat(model, messages, **options)`.
+
+For an email-free account, run `kitani recovery add EMAIL` and then `kitani recovery verify` while you still have the fingerprint. If you lose access, open Kitani’s [account recovery page](https://kitani.ai/cli/recover), complete Turnstile and verify the emailed code, then authorize your new terminal against that account. Check other terminals from dashboard settings or with `kitani terminals list`.
+
+## Release to PyPI
+
+Build locally with `python -m build`. For the first publication, the maintainer configures a PyPI trusted publisher for project `kitani-cli`, repository `kitani-inc/kitani-cli`, workflow `release.yml`, environment `pypi`. Publish a GitHub release tagged with the package version (for example `v0.2.0`). The workflow tests and checks the wheel and source distribution before uploading them. After publication, install the pinned CLI with `pipx install kitani-cli==0.2.0`.
