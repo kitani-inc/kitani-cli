@@ -9,6 +9,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.registry.outputs.published }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,12 +33,36 @@ jobs:
           if os.environ["RELEASE_TAG"] != "v" + package["Version"]:
               raise SystemExit("Tag must be v followed by the package version")
           PY
+      - name: Check for an identical release already on PyPI
+        id: registry
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, urllib.error, urllib.request
+          from importlib.metadata import version
+          url = f"https://pypi.org/pypi/kitani-cli/{version('kitani-cli')}/json"
+          try:
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  metadata = json.load(response)
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+              published = False
+          else:
+              remote = {f["filename"]: f["digests"]["sha256"] for f in metadata["urls"]}
+              local = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in pathlib.Path("dist").iterdir()}
+              if remote != local:
+                  raise SystemExit("PyPI already has this version with different release files")
+              published = True
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"published={str(published).lower()}", file=output)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: distribution
           path: dist/
   publish:
     needs: build
+    if: needs.build.outputs.published != 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

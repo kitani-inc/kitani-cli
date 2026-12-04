@@ -13,7 +13,7 @@ pipx install kitani-cli
 kitani --version
 ```
 
-For the Python SDK, run `python -m pip install kitani-cli` in your virtual environment. For local wallet signing, install `'kitani-cli[wallet]'`. To install from source before the first PyPI release, run `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'` or `pipx install .` from a clone.
+For the Python SDK, run `python -m pip install kitani-cli` in your virtual environment. For local wallet signing, install `'kitani-cli[wallet]'`. To install the development version from source, run `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'` or `pipx install .` from a clone.
 
 Interactive commands check PyPI at most once per day per profile and print the upgrade command to stderr when a newer stable release supports your Python version. For a standard pipx install, run `pipx upgrade kitani-cli`. JSON output, redirected streams, CI, and `doctor --offline` skip the check. Set `KITANI_NO_UPDATE_CHECK=1` to disable it.
 
