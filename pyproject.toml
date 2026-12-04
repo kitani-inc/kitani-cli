@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Python SDK and agent-first CLI for Kitani inference and prepaid billing"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["httpx>=0.27,<1"]
+dependencies = ["httpx>=0.27,<1", "packaging>=24"]
 
 [project.urls]
 Repository = "https://github.com/kitani-inc/kitani-cli"

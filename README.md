@@ -2,18 +2,20 @@
 
 Authorize a Kitani account, fund its prepaid balance, and run inference from a terminal. Commands work interactively or emit JSON for agent runners. The Python client reuses HTTP connections and streams model output without buffering the entire response.
 
-[Agents](https://kitani.ai/agents) · [Agent skill](skills/kitani/SKILL.md) · [API documentation](https://kitani.ai/docs/agents)
+[Agents](https://kitani.ai/agents) · [Agent skill](https://github.com/kitani-inc/kitani-cli/blob/main/skills/kitani/SKILL.md) · [API documentation](https://kitani.ai/docs/agents)
 
 ## Install
 
-Requires Python 3.10 or later. From this checkout:
+Requires Python 3.10 or later. Install the released CLI from PyPI with pipx:
 
 ```sh
-pipx install .
-kitani --help
+pipx install kitani-cli
+kitani --version
 ```
 
-Once published on GitHub, install with `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'`. For a Python application, run `python -m pip install .` inside its virtual environment. For local wallet signing, install `.[wallet]`. Hosted wallet checkout works with the base package.
+For the Python SDK, run `python -m pip install kitani-cli` in your virtual environment. For local wallet signing, install `'kitani-cli[wallet]'`. To install from source before the first PyPI release, run `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'` or `pipx install .` from a clone.
+
+Interactive commands check PyPI at most once per day per profile and print the upgrade command to stderr when a newer stable release supports your Python version. For a standard pipx install, run `pipx upgrade kitani-cli`. JSON output, redirected streams, CI, and `doctor --offline` skip the check. Set `KITANI_NO_UPDATE_CHECK=1` to disable it.
 
 ## First inference request
 
@@ -72,7 +74,7 @@ kitani fund pay PAYMENT_ID --wallet WALLET_NAME
 kitani fund status PAYMENT_ID --wait
 ```
 
-For SN132 ⴵ, supply `--hotkey STAKING_HOTKEY_ADDRESS` to both quote and pay. Use the same sending coldkey for that link. The quote includes the sender-specific invoice, exact amount, estimated TAO fee, recipient, and block expiry. A plain transfer to the recipient lacks the invoice and may never credit the account. See the [agent skill](skills/kitani/SKILL.md) for limits, unattended signing and interrupted payments.
+For SN132 ⴵ, supply `--hotkey STAKING_HOTKEY_ADDRESS` to both quote and pay. Use the same sending coldkey for that link. The quote includes the sender-specific invoice, exact amount, estimated TAO fee, recipient, and block expiry. A plain transfer to the recipient lacks the invoice and may never credit the account. See the [agent skill](https://github.com/kitani-inc/kitani-cli/blob/main/skills/kitani/SKILL.md) for limits, unattended signing and interrupted payments.
 
 ## Credentials and output
 
@@ -116,4 +118,16 @@ For an email-free account, run `kitani recovery add EMAIL` and then `kitani reco
 
 ## Release to PyPI
 
-Build locally with `python -m build`. For the first publication, the maintainer configures a PyPI trusted publisher for project `kitani-cli`, repository `kitani-inc/kitani-cli`, workflow `release.yml`, environment `pypi`. Publish a GitHub release tagged with the package version (for example `v0.2.0`). The workflow tests and checks the wheel and source distribution before uploading them. After publication, install the pinned CLI with `pipx install kitani-cli==0.2.0`.
+1. Sign in to [PyPI Publishing](https://pypi.org/manage/account/publishing/) and add a pending **GitHub** publisher using these exact values.
+
+   | Field | Value |
+   | --- | --- |
+   | PyPI project name | `kitani-cli` |
+   | GitHub owner | `kitani-inc` |
+   | Repository | `kitani-cli` |
+   | Workflow filename | `release.yml` |
+   | Environment | `pypi` |
+
+2. Push the release commit on `main`. In [GitHub Releases](https://github.com/kitani-inc/kitani-cli/releases/new), create the tag matching the version in `pyproject.toml` (currently `v0.2.0`), target that commit, and select **Publish release**. The workflow runs when a release is published.
+3. Check the [publishing workflow](https://github.com/kitani-inc/kitani-cli/actions/workflows/release.yml). It runs tests, builds the wheel and source distribution, verifies the tag against the wheel metadata, and publishes with GitHub’s short-lived identity. After it succeeds, verify the version on [PyPI](https://pypi.org/project/kitani-cli/) and try `pipx run --no-cache --spec kitani-cli kitani --version`.
+4. For later releases, increment the version in `pyproject.toml`, push the commit, and publish the matching GitHub release. The verified publisher carries over. The README in the tagged commit supplies the PyPI description for that release.

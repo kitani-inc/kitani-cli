@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from .client import Kitani, KitaniError
 from .profile import Profile
+from .updates import notify_if_outdated
 
 
 def parser() -> argparse.ArgumentParser:
@@ -601,6 +602,8 @@ def main(argv=None) -> int:
             result = execute(args, client, profile)
         if result is not None:
             output(result, args.json)
+        if not (args.json or getattr(args, "offline", False)):
+            notify_if_outdated(profile)
         if args.action == "doctor" and result.get("account_error"):
             return error_exit_code(result["account_error"]["http_status"])
         return 0
