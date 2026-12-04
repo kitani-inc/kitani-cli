@@ -18,7 +18,7 @@ Kitani sells prepaid inference. A fingerprint controls an account, an inference 
 | A user wants a new email-less account | Start fingerprint signup. A person completes Turnstile on kitani.ai. The new account starts at zero. |
 | A checkout is already in progress | Resume using the existing payment ID. Check its status before initiating another payment. |
 
-Install the published CLI with `pipx install kitani` and update with `pipx upgrade kitani`. For the development version, install from GitHub with `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'`. From a local checkout use `pipx install .`. Use `kitani --help` and subcommand help for the installed interface. If an older program owns the kitani command, check with `kitani fund --help`. In the virtual environment containing this SDK, `python -m kitani.cli` invokes the correct CLI. In Python import `Kitani` from `kitani`. The base package supports inference, checkout links and browser wallets. Local coldkey signing requires the wallet extra.
+Install the published CLI with `pipx install kitani` and update with `pipx upgrade kitani`. The package is published at [PyPI](https://pypi.org/project/kitani/). Use `kitani --help` and subcommand help for the installed interface. If an older program owns the kitani command, check with `kitani fund --help`. In the virtual environment containing this SDK, `python -m kitani.cli` invokes the correct CLI. In Python import `Kitani` from `kitani`. The base package supports inference, checkout links and browser wallets. Local coldkey signing requires the wallet extra.
 
 ## Authorize one terminal
 

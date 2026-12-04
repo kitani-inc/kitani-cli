@@ -106,7 +106,7 @@ def notify_if_outdated(profile: Profile) -> None:
             except (httpx.HTTPError, ValueError):
                 pass
             profile.update(
-                pypi_update={
+                pypi_update_kitani={
                     "checked_at": now,
                     "version": str(latest) if latest else None,
                 }
