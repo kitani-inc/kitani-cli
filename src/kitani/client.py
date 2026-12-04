@@ -83,7 +83,7 @@ class Kitani(AbstractContextManager["Kitani"]):
             else httpx.Client(
                 base_url="https://api.kitani.ai/v1/",
                 timeout=httpx.Timeout(90, connect=10),
-                headers={"User-Agent": f"kitani-python/{version('kitani-cli')}"},
+                headers={"User-Agent": f"kitani-python/{version('kitani')}"},
                 follow_redirects=False,
             )
         )

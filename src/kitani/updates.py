@@ -18,7 +18,7 @@ from packaging.version import Version
 
 from .profile import Profile
 
-INDEX = "https://pypi.org/simple/kitani-cli/"
+INDEX = "https://pypi.org/simple/kitani/"
 CHECK_INTERVAL = 24 * 60 * 60
 
 
@@ -43,7 +43,7 @@ def latest_release(files: list) -> Version | None:
         except (ValueError, InvalidSpecifier, TypeError):
             continue
         if (
-            name == "kitani-cli"
+            name == "kitani"
             and not release.is_prerelease
             and (latest is None or release > latest)
         ):
@@ -57,19 +57,19 @@ def upgrade_command() -> str:
         main_package = json.loads(pipx_metadata.read_text(encoding="utf-8"))[
             "main_package"
         ]
-        spec = main_package.get("package_or_url", "kitani-cli")
-        if spec in ("kitani-cli", "kitani-cli[wallet]"):
-            return "pipx upgrade kitani-cli"
+        spec = main_package.get("package_or_url", "kitani")
+        if spec in ("kitani", "kitani[wallet]"):
+            return "pipx upgrade kitani"
         # pipx upgrade reuses its original source (including a Git URL or version pin).
         wallet = "wallet" in (main_package.get("extras") or []) or "[wallet]" in spec
         args = [
             "pipx",
             "install",
             "--force",
-            "kitani-cli[wallet]" if wallet else "kitani-cli",
+            "kitani[wallet]" if wallet else "kitani",
         ]
     else:
-        args = [sys.executable, "-m", "pip", "install", "--upgrade", "kitani-cli"]
+        args = [sys.executable, "-m", "pip", "install", "--upgrade", "kitani"]
     return subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
 
 
@@ -82,7 +82,7 @@ def notify_if_outdated(profile: Profile) -> None:
         return
     try:
         now = time.time()
-        cache = profile.get("pypi_update")
+        cache = profile.get("pypi_update_kitani")
         if (
             isinstance(cache, dict)
             and 0 <= now - cache.get("checked_at", 0) < CHECK_INTERVAL
@@ -111,7 +111,7 @@ def notify_if_outdated(profile: Profile) -> None:
                     "version": str(latest) if latest else None,
                 }
             )
-        installed = version("kitani-cli")
+        installed = version("kitani")
         if latest and latest > Version(installed):
             print(
                 f"Kitani CLI {latest} is available (installed {installed}). Upgrade with: {upgrade_command()}",

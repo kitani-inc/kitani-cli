@@ -11,7 +11,7 @@ from kitani.profile import Profile
 
 
 def wheel(v, **metadata):
-    return {"filename": f"kitani_cli-{v}-py3-none-any.whl", **metadata}
+    return {"filename": f"kitani-{v}-py3-none-any.whl", **metadata}
 
 
 def test_latest_stable_for_this_python():
@@ -72,20 +72,20 @@ def test_network_failure_is_quiet_and_cached(terminal, monkeypatch, capsys):
 def test_pipx_upgrade_for_git_wallet_install(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     meta = tmp_path / "pipx_metadata.json"
-    meta.write_text(json.dumps({"main_package": {"package_or_url": "kitani-cli"}}))
-    assert updates.upgrade_command() == "pipx upgrade kitani-cli"
+    meta.write_text(json.dumps({"main_package": {"package_or_url": "kitani"}}))
+    assert updates.upgrade_command() == "pipx upgrade kitani"
     meta.write_text(
         json.dumps(
             {
                 "main_package": {
-                    "package_or_url": "kitani-cli[wallet] @ git+https://example.org/cli.git"
+                    "package_or_url": "kitani[wallet] @ git+https://example.org/cli.git"
                 }
             }
         )
     )
     assert (
         "pipx install --force" in updates.upgrade_command()
-        and "kitani-cli[wallet]" in updates.upgrade_command()
+        and "kitani[wallet]" in updates.upgrade_command()
     )
 
 

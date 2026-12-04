@@ -131,7 +131,7 @@ def pay(client, args):
         from bittensor_wallet import Wallet
     except ImportError as exc:
         raise ValueError(
-            "Terminal signing requires the optional kitani-cli[wallet] dependencies."
+            "Terminal signing requires the optional kitani[wallet] dependencies."
         ) from exc
     if args.yes and (args.max_units is None or args.max_fee_rao is None):
         raise ValueError("Unattended signing requires --max-units and --max-fee-rao.")

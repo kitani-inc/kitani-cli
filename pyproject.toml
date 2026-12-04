@@ -3,8 +3,8 @@ requires = ["hatchling>=1.25,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kitani-cli"
-version = "0.2.0"
+name = "kitani"
+version = "0.2.1"
 description = "Python SDK and agent-first CLI for Kitani inference and prepaid billing"
 readme = "README.md"
 requires-python = ">=3.10"

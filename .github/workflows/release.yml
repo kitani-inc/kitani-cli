@@ -39,7 +39,7 @@ jobs:
           python - <<'PY'
           import hashlib, json, os, pathlib, urllib.error, urllib.request
           from importlib.metadata import version
-          url = f"https://pypi.org/pypi/kitani-cli/{version('kitani-cli')}/json"
+          url = f"https://pypi.org/pypi/kitani/{version('kitani')}/json"
           try:
               with urllib.request.urlopen(url, timeout=15) as response:
                   metadata = json.load(response)

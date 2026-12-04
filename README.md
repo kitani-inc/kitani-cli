@@ -2,20 +2,22 @@
 
 Authorize a Kitani account, fund its prepaid balance, and run inference from a terminal. Commands work interactively or emit JSON for agent runners. The Python client reuses HTTP connections and streams model output without buffering the entire response.
 
-[Agents](https://kitani.ai/agents) · [Agent skill](https://github.com/kitani-inc/kitani-cli/blob/main/skills/kitani/SKILL.md) · [API documentation](https://kitani.ai/docs/agents)
+[PyPI](https://pypi.org/project/kitani/) · [Agents](https://kitani.ai/agents) · [Agent skill](https://github.com/kitani-inc/kitani-cli/blob/main/skills/kitani/SKILL.md) · [API documentation](https://kitani.ai/docs/agents)
 
 ## Install
 
 Requires Python 3.10 or later. Install the released CLI from PyPI with pipx:
 
 ```sh
-pipx install kitani-cli
+pipx install kitani
 kitani --version
 ```
 
-For the Python SDK, run `python -m pip install kitani-cli` in your virtual environment. For local wallet signing, install `'kitani-cli[wallet]'`. To install the development version from source, run `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'` or `pipx install .` from a clone.
+For the Python SDK, run `python -m pip install kitani` in your virtual environment. For local wallet signing, install `'kitani[wallet]'`. To install the development version from source, run `pipx install 'git+https://github.com/kitani-inc/kitani-cli.git'` or `pipx install .` from a clone.
 
-Interactive commands check PyPI at most once per day per profile and print the upgrade command to stderr when a newer stable release supports your Python version. For a standard pipx install, run `pipx upgrade kitani-cli`. JSON output, redirected streams, CI, and `doctor --offline` skip the check. Set `KITANI_NO_UPDATE_CHECK=1` to disable it.
+If you installed the earlier `kitani-cli` package through pipx, run `pipx uninstall kitani-cli` and then `pipx install kitani`. For a pip environment, run `python -m pip uninstall kitani-cli` before installing `kitani`. Both packages provide the same Python module and terminal command. Your saved Kitani profile is separate from the package installation.
+
+Interactive commands check PyPI at most once per day per profile and print the upgrade command to stderr when a newer stable release supports your Python version. For a standard pipx install, run `pipx upgrade kitani`. JSON output, redirected streams, CI, and `doctor --offline` skip the check. Set `KITANI_NO_UPDATE_CHECK=1` to disable it.
 
 ## First inference request
 
@@ -122,12 +124,12 @@ For an email-free account, run `kitani recovery add EMAIL` and then `kitani reco
 
    | Field | Value |
    | --- | --- |
-   | PyPI project name | `kitani-cli` |
+   | PyPI project name | `kitani` |
    | GitHub owner | `kitani-inc` |
    | Repository | `kitani-cli` |
    | Workflow filename | `release.yml` |
    | Environment | `pypi` |
 
-2. Push the release commit on `main`. In [GitHub Releases](https://github.com/kitani-inc/kitani-cli/releases/new), create the tag matching the version in `pyproject.toml` (currently `v0.2.0`), target that commit, and select **Publish release**. The workflow runs when a release is published.
-3. Check the [publishing workflow](https://github.com/kitani-inc/kitani-cli/actions/workflows/release.yml). It runs tests, builds the wheel and source distribution, verifies the tag against the wheel metadata, and publishes with GitHub’s short-lived identity. After it succeeds, verify the version on [PyPI](https://pypi.org/project/kitani-cli/) and try `pipx run --no-cache --spec kitani-cli kitani --version`.
+2. Push the release commit on `main`. In [GitHub Releases](https://github.com/kitani-inc/kitani-cli/releases/new), create the tag matching the version in `pyproject.toml` (currently `v0.2.1`), target that commit, and select **Publish release**. The workflow runs when a release is published.
+3. Check the [publishing workflow](https://github.com/kitani-inc/kitani-cli/actions/workflows/release.yml). It runs tests, builds the wheel and source distribution, verifies the tag against the wheel metadata, and publishes with GitHub’s short-lived identity. After it succeeds, verify the version on [PyPI](https://pypi.org/project/kitani/) and try `pipx run --no-cache --spec kitani kitani --version`.
 4. For later releases, increment the version in `pyproject.toml`, push the commit, and publish the matching GitHub release. The verified publisher carries over. The README in the tagged commit supplies the PyPI description for that release.

@@ -43,7 +43,7 @@ def parser() -> argparse.ArgumentParser:
         parents=[flags],
     )
     root.add_argument(
-        "--version", action="version", version="%(prog)s " + version("kitani-cli")
+        "--version", action="version", version="%(prog)s " + version("kitani")
     )
     actions = group(root)
     signup = cmd(actions, "signup", "Authorize this CLI through the Kitani browser.")
@@ -349,7 +349,7 @@ def execute(args, client, profile):
         return client.account()
     if args.action == "doctor":
         report = {
-            "version": version("kitani-cli"),
+            "version": version("kitani"),
             "python": sys.executable,
             "invoked": str(Path(sys.argv[0]).resolve()),
             "kitani_on_path": shutil.which("kitani"),
