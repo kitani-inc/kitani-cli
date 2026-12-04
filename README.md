@@ -120,7 +120,7 @@ For an email-free account, run `kitani recovery add EMAIL` and then `kitani reco
 
 ## Release to PyPI
 
-1. Sign in to [PyPI Publishing](https://pypi.org/manage/account/publishing/) and add a pending **GitHub** publisher using these exact values.
+1. Open the [kitani project's publishing settings](https://pypi.org/manage/project/kitani/settings/publishing/) as a PyPI owner. Add the following GitHub trusted publisher once, or verify the existing entry.
 
    | Field | Value |
    | --- | --- |
@@ -130,6 +130,7 @@ For an email-free account, run `kitani recovery add EMAIL` and then `kitani reco
    | Workflow filename | `release.yml` |
    | Environment | `pypi` |
 
-2. Push the release commit on `main`. In [GitHub Releases](https://github.com/kitani-inc/kitani-cli/releases/new), create the tag matching the version in `pyproject.toml` (currently `v0.2.1`), target that commit, and select **Publish release**. The workflow runs when a release is published.
+2. Increment the version in `pyproject.toml` and push the release commit on `main`. In [GitHub Releases](https://github.com/kitani-inc/kitani-cli/releases/new), create the tag matching the version in `pyproject.toml` (for example, `v0.2.1`), target that commit, and select **Publish release**. The workflow runs when a release is published.
 3. Check the [publishing workflow](https://github.com/kitani-inc/kitani-cli/actions/workflows/release.yml). It runs tests, builds the wheel and source distribution, verifies the tag against the wheel metadata, and publishes with GitHub’s short-lived identity. After it succeeds, verify the version on [PyPI](https://pypi.org/project/kitani/) and try `pipx run --no-cache --spec kitani kitani --version`.
-4. For later releases, increment the version in `pyproject.toml`, push the commit, and publish the matching GitHub release. The verified publisher carries over. The README in the tagged commit supplies the PyPI description for that release.
+
+The README in the tagged commit supplies the PyPI description for that release.
